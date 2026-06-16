@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#FF8C00">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ごっちリスト">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <title>ごっちリスト</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --orange: #FF8C00;
+      --green: #1D9E75;
+      --green-light: #E8F5E9;
+      --text: #1a1a1a;
+      --text-sub: #666;
+      --text-hint: #999;
+      --bg: #f5f5f5;
+      --card: #fff;
+      --border: rgba(0,0,0,0.1);
+      --border-em: rgba(0,0,0,0.2);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --text: #f0f0f0;
+        --text-sub: #aaa;
+        --text-hint: #777;
+        --bg: #111;
+        --card: #1e1e1e;
+        --border: rgba(255,255,255,0.1);
+        --border-em: rgba(255,255,255,0.2);
+        --green-light: #0a1f15;
+      }
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button { font: inherit; }
+    .app { display: flex; flex-direction: column; height: 100dvh; max-width: 480px; margin: 0 auto; }
+    .header {
+      background: var(--orange);
+      padding: calc(var(--safe-top) + 12px) 16px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .header-title { font-size: 17px; font-weight: 600; color: #fff; letter-spacing: .02em; }
+    .header-month { font-size: 13px; color: rgba(255,255,255,.85); }
+    .tab-bar { display: flex; background: var(--card); border-bottom: .5px solid var(--border); flex-shrink: 0; }
+    .tab {
+      flex: 1;
+      padding: 12px 8px;
+      border: 0;
+      border-bottom: 2.5px solid transparent;
+      background: transparent;
+      color: var(--text-sub);
+      cursor: pointer;
+    }
+    .tab.active { color: var(--orange); border-bottom-color: var(--orange); font-weight: 600; }
+    .progress-wrap { background: var(--card); padding: 12px 16px 10px; border-bottom: .5px solid var(--border); }
+    .progress-row { display: flex; justify-content: space-between; margin-bottom: 6px; }
+    .progress-text, .progress-pct { font-size: 12px; }
+    .progress-text { color: var(--text-sub); }
+    .progress-pct { color: var(--green); font-weight: 600; }
+    .progress-track { height: 5px; background: var(--border); border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; background: var(--green); border-radius: 999px; transition: width .35s; }
+    .scroll-area { flex: 1; overflow-y: auto; padding: 12px 12px calc(var(--safe-bottom) + 80px); }
+    .section { margin-bottom: 16px; }
+    .section-header { display: flex; align-items: center; gap: 8px; padding: 0 4px 6px; }
+    .section-label { font-size: 11px; font-weight: 600; color: var(--text-hint); letter-spacing: .06em; }
+    .badge { font-size: 10px; padding: 2px 7px; border-radius: 999px; font-weight: 500; }
+    .badge-warn { background: #FFF3CD; color: #856404; }
+    .badge-done { background: var(--green-light); color: var(--green); }
+    .item {
+      width: 100%;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      text-align: left;
+      background: var(--card);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 13px 14px;
+      margin-bottom: 6px;
+      cursor: pointer;
+      border: .5px solid var(--border);
+      transition: opacity .2s, transform .1s;
+    }
+    .item:active { transform: scale(.985); }
+    .item.checked { opacity: .5; }
+    .item.checked .item-label { text-decoration: line-through; color: var(--text-hint); }
+    .circle {
+      width: 22px;
+      height: 22px;
+      min-width: 22px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border-em);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 1px;
+    }
+    .circle.checked { background: var(--green); border-color: var(--green); }
+    .circle.checked::after {
+      content: "";
+      width: 5px;
+      height: 9px;
+      border: 2px solid #fff;
+      border-top: 0;
+      border-left: 0;
+      transform: rotate(45deg) translate(-1px, -1px);
+    }
+    .item-body { flex: 1; min-width: 0; }
+    .item-label { font-size: 15px; line-height: 1.4; }
+    .item-sub { font-size: 12px; color: var(--text-hint); margin-top: 2px; line-height: 1.4; }
+    .all-done { text-align: center; padding: 40px 16px; }
+    .all-done-icon { font-size: 48px; margin-bottom: 12px; }
+    .all-done-text { font-size: 15px; font-weight: 600; color: var(--green); margin-bottom: 4px; }
+    .all-done-sub { font-size: 13px; color: var(--text-hint); }
+    .footer {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 480px;
+      padding: 10px 16px calc(var(--safe-bottom) + 10px);
+      background: var(--bg);
+      border-top: .5px solid var(--border);
+    }
+    .reset-btn {
+      width: 100%;
+      padding: 13px;
+      border-radius: 12px;
+      border: .5px solid var(--border-em);
+      background: var(--card);
+      color: var(--text-sub);
+      cursor: pointer;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <div class="header-title">🍗 ごっちリスト</div>
+      <div class="header-month" id="month-label"></div>
+    </header>
+
+    <nav class="tab-bar" aria-label="チェックリスト">
+      <button class="tab active" type="button" data-tab="monthly">月次作業</button>
+      <button class="tab" type="button" data-tab="tax">税理士提出</button>
+    </nav>
+
+    <section class="progress-wrap" aria-label="進捗">
+      <div class="progress-row">
+        <div class="progress-text" id="prog-text">0 / 6 完了</div>
+        <div class="progress-pct" id="prog-pct">0%</div>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="prog-fill"></div></div>
+    </section>
+
+    <div class="scroll-area">
+      <div id="tab-monthly"></div>
+      <div id="tab-tax" class="hidden"></div>
+    </div>
+
+    <footer class="footer">
+      <button class="reset-btn" id="reset-btn" type="button">↻ 今月のチェックをリセット</button>
+    </footer>
+  </main>
+
+  <script>
+    const DATA = {
+      monthly: [
+        {
+          label: "20日",
+          items: [
+            ["クロと翌月会議", "翌月の方針・施策を確認"]
+          ]
+        },
+        {
+          label: "25日まで",
+          items: [
+            ["給与計算", ""],
+            ["翌月シフト表 作成・配布", "各スタッフに送付"],
+            ["買掛金まとめ", "仕入れ先ごとにリスト化"]
+          ]
+        },
+        {
+          label: "月末まで",
+          items: [
+            ["翌月カレンダー公開", "Instagram・Google・LINE VOOM・店頭POP・サイネージ"],
+            ["シフト確定", ""]
+          ]
+        }
+      ],
+      tax: [
+        {
+          label: "翌月10日まで",
+          items: [
+            ["店舗売上", "スプレッドシートから書き出し"],
+            ["イベント・店頭報告書", ""],
+            ["スタッフ給与一覧", ""],
+            ["請求書まとめ", ""],
+            ["現金レシート（勘定科目別）", ""],
+            ["アメックスカード明細", ""],
+            ["三井住友カード明細", ""],
+            ["銀行口座内訳", "UFJ・PayPay・碧海信用金庫・西尾信用金庫"],
+            ["各種手数料明細", "Uber・PayPay・au PAY・d払い"]
+          ]
+        }
+      ]
+    };
+
+    const KEY = "gocci_v3";
+    const totals = {
+      monthly: DATA.monthly.reduce((sum, section) => sum + section.items.length, 0),
+      tax: DATA.tax.reduce((sum, section) => sum + section.items.length, 0)
+    };
+    let currentTab = "monthly";
+    let state = {
+      monthly: Array(totals.monthly).fill(false),
+      tax: Array(totals.tax).fill(false)
+    };
+
+    function load() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(KEY));
+        for (const tab of ["monthly", "tax"]) {
+          if (Array.isArray(saved?.[tab]) && saved[tab].length === totals[tab]) {
+            state[tab] = saved[tab].map(Boolean);
+          }
+        }
+      } catch (_) {}
+    }
+
+    function save() {
+      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {}
+    }
+
+    function buildTab(tab) {
+      const root = document.getElementById(`tab-${tab}`);
+      let itemIndex = 0;
+      root.replaceChildren();
+
+      DATA[tab].forEach((section, sectionIndex) => {
+        const sectionEl = document.createElement("section");
+        sectionEl.className = "section";
+        sectionEl.innerHTML = `
+          <div class="section-header">
+            <span class="section-label">${section.label}</span>
+            <span class="badge badge-warn" id="badge-${tab}-${sectionIndex}">期限あり</span>
+          </div>`;
+
+        section.items.forEach(([label, sub]) => {
+          const index = itemIndex++;
+          const button = document.createElement("button");
+          button.className = "item";
+          button.type = "button";
+          button.dataset.index = index;
+          button.setAttribute("aria-pressed", "false");
+          button.innerHTML = `
+            <span class="circle" aria-hidden="true"></span>
+            <span class="item-body">
+              <span class="item-label">${label}</span>
+              ${sub ? `<span class="item-sub">${sub}</span>` : ""}
+            </span>`;
+          button.addEventListener("click", () => toggle(tab, index));
+          sectionEl.appendChild(button);
+        });
+        root.appendChild(sectionEl);
+      });
+
+      const done = document.createElement("div");
+      done.className = "all-done hidden";
+      done.id = `done-${tab}`;
+      done.innerHTML = tab === "monthly"
+        ? '<div class="all-done-icon">🎉</div><div class="all-done-text">今月の作業、全部完了！</div><div class="all-done-sub">お疲れさまでした</div>'
+        : '<div class="all-done-icon">📤</div><div class="all-done-text">提出書類、全部そろいました！</div><div class="all-done-sub">税理士に送りましょう</div>';
+      root.appendChild(done);
+    }
+
+    function toggle(tab, index) {
+      state[tab][index] = !state[tab][index];
+      save();
+      render(tab);
+    }
+
+    function render(tab) {
+      const items = state[tab];
+      const completed = items.filter(Boolean).length;
+      const percent = Math.round(completed / items.length * 100);
+      document.getElementById("prog-text").textContent = `${completed} / ${items.length} 完了`;
+      document.getElementById("prog-pct").textContent = `${percent}%`;
+      document.getElementById("prog-fill").style.width = `${percent}%`;
+
+      document.querySelectorAll(`#tab-${tab} .item`).forEach(item => {
+        const checked = items[Number(item.dataset.index)];
+        item.classList.toggle("checked", checked);
+        item.querySelector(".circle").classList.toggle("checked", checked);
+        item.setAttribute("aria-pressed", String(checked));
+      });
+
+      let offset = 0;
+      DATA[tab].forEach((section, sectionIndex) => {
+        const complete = section.items.every((_, index) => items[offset + index]);
+        const badge = document.getElementById(`badge-${tab}-${sectionIndex}`);
+        badge.textContent = complete ? "完了" : "期限あり";
+        badge.className = `badge ${complete ? "badge-done" : "badge-warn"}`;
+        offset += section.items.length;
+      });
+
+      document.getElementById(`done-${tab}`).classList.toggle("hidden", completed < items.length);
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.getElementById("tab-monthly").classList.toggle("hidden", tab !== "monthly");
+      document.getElementById("tab-tax").classList.toggle("hidden", tab !== "tax");
+      document.querySelectorAll(".tab").forEach(button => {
+        button.classList.toggle("active", button.dataset.tab === tab);
+      });
+      render(tab);
+    }
+
+    document.querySelectorAll(".tab").forEach(button => {
+      button.addEventListener("click", () => switchTab(button.dataset.tab));
+    });
+
+    document.getElementById("reset-btn").addEventListener("click", () => {
+      if (!window.confirm("表示中のチェックをすべてリセットしますか？")) return;
+      state[currentTab].fill(false);
+      save();
+      render(currentTab);
+    });
+
+    const now = new Date();
+    document.getElementById("month-label").textContent = `${now.getFullYear()}年${now.getMonth() + 1}月`;
+    buildTab("monthly");
+    buildTab("tax");
+    load();
+    render("monthly");
+
+    if ("serviceWorker" in navigator && location.protocol !== "file:") {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(error => {
+          console.warn("Service Worker registration failed:", error);
+        });
+      });
+    }
+  </script>
+</body>
+</html>
